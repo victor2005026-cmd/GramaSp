@@ -10,7 +10,7 @@ import {
   MapPin, Loader2, CheckCircle2, X, FileText
 } from "lucide-react";
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, LabelList,
   ResponsiveContainer, PieChart, Pie, Cell, AreaChart, Area
 } from "recharts";
 import {
@@ -733,7 +733,8 @@ function Inicio({registros,irGramas,notificacoes,tema,irParaLocal}){
     if(!bairrosMap[r.bairro]) bairrosMap[r.bairro]={bairro:r.bairro,critico:0,alta:0,media:0,baixa:0,cortada:0};
     bairrosMap[r.bairro][r.statusReal]=(bairrosMap[r.bairro][r.statusReal]||0)+1;
   });
-  const barData=Object.values(bairrosMap).sort((a,b)=>(b.critico+b.alta)-(a.critico+a.alta));
+  const barData=Object.values(bairrosMap).sort((a,b)=>(b.critico+b.alta)-(a.critico+a.alta))
+    .map(b=>({...b,total:(b.critico||0)+(b.alta||0)+(b.media||0)+(b.baixa||0)+(b.cortada||0)}));
   const ORD_STATUS={critico:0,alta:1,media:2,baixa:3,cortada:4};
   const localData=bairroFurado
     ?regs.filter(r=>r.bairro===bairroFurado)
@@ -872,71 +873,103 @@ function Inicio({registros,irGramas,notificacoes,tema,irParaLocal}){
                 </>
               )}
             </div>
-            <div className="bar-chart-scroll">
+            {/* Legenda inline acima do gráfico */}
+            <div style={{display:"flex",flexWrap:"wrap",gap:10,padding:"10px 16px 4px",borderBottom:`1px solid ${isDark?"rgba(255,255,255,.06)":"rgba(0,0,0,.06)"}`}}>
+              {bairroFurado
+                ?[...new Set(localData.map(d=>d.statusKey))].sort((a,b)=>(ORD_STATUS[a]||5)-(ORD_STATUS[b]||5)).map(k=>(
+                    <div key={k} style={{display:"flex",alignItems:"center",gap:5}}>
+                      <div style={{width:12,height:12,borderRadius:3,background:STATUS[k]?.cor,flexShrink:0,boxShadow:`0 0 5px ${STATUS[k]?.cor}60`}}/>
+                      <span style={{fontSize:11,fontWeight:600,color:"var(--text-2)"}}>{STATUS[k]?.label}</span>
+                    </div>
+                  ))
+                :[{k:"critico",c:"#E53935",l:"Crítico"},{k:"alta",c:"#F57C00",l:"Alta"},{k:"media",c:"#F9A825",l:"Média"},{k:"baixa",c:"#2E7D32",l:"Curta"},{k:"cortada",c:"#1565C0",l:"Cortada"}].map(({c,l})=>(
+                    <div key={l} style={{display:"flex",alignItems:"center",gap:5}}>
+                      <div style={{width:12,height:12,borderRadius:3,background:c,flexShrink:0}}/>
+                      <span style={{fontSize:11,fontWeight:600,color:"var(--text-2)"}}>{l}</span>
+                    </div>
+                  ))
+              }
+            </div>
+            <div className="bar-chart-scroll" style={{paddingTop:4,paddingBottom:4}}>
               {bairroFurado?(
                 /* ── DRILL-DOWN: locais do bairro ── */
-                <ResponsiveContainer width="100%" height={Math.min(540,Math.max(200,localData.length*32+48))}>
-                  <BarChart data={localData} layout="vertical" barSize={16} margin={{top:4,right:24,left:0,bottom:4}}
+                <ResponsiveContainer width="100%" height={Math.min(660,Math.max(240,localData.length*46+72))}>
+                  <BarChart data={localData} layout="vertical" barSize={20} margin={{top:8,right:88,left:0,bottom:28}} barCategoryGap="30%"
                     onClick={(d)=>{if(d&&d.activePayload){const e=d.activePayload[0]?.payload;if(e?._reg) irParaLocal(e._reg);}}}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={gridC} horizontal={false}/>
-                    <XAxis type="number" domain={[0,1]} hide/>
-                    <YAxis type="category" dataKey="local" width={152} axisLine={false} tickLine={false}
+                    <CartesianGrid horizontal={false} vertical={true}
+                      stroke={isDark?"rgba(255,255,255,.05)":"rgba(0,0,0,.06)"} strokeDasharray="4 4"/>
+                    <XAxis type="number" axisLine={false} tickLine={false}
+                      tick={{fontSize:10,fill:isDark?"#555":"#999",fontWeight:500}}
+                      allowDecimals={false} tickCount={5}/>
+                    <YAxis type="category" dataKey="local" width={168} axisLine={false} tickLine={false}
                       tick={({x,y,payload,index})=>{
                         const entry=localData[index];
-                        const cor=STATUS[entry?.statusKey]?.cor||(isDark?"#888":"#4A5E40");
+                        const cor=STATUS[entry?.statusKey]?.cor||(isDark?"#888":"#555");
                         return(
-                          <text x={x-6} y={y} dy={4} textAnchor="end"
-                            fill={cor} fontSize={11} fontWeight={700}
+                          <text x={x-10} y={y} dy={4} textAnchor="end"
+                            fill={isDark?"#D0D0D0":"#222"} fontSize={11.5} fontWeight={600}
                             style={{cursor:"pointer"}}
                             onClick={()=>{if(entry?._reg) irParaLocal(entry._reg);}}>
-                            {payload.value.length>22?payload.value.substring(0,20)+"…":payload.value}
+                            {payload.value.length>24?payload.value.substring(0,22)+"…":payload.value}
                           </text>
                         );
                       }}
                     />
-                    <Tooltip contentStyle={tip} cursor={{fill:isDark?"rgba(255,255,255,.06)":"rgba(0,0,0,.06)"}}
+                    <Tooltip contentStyle={{...tip,padding:"10px 14px"}}
+                      cursor={{fill:isDark?"rgba(255,255,255,.04)":"rgba(0,0,0,.035)"}}
                       formatter={(_,__,props)=>[STATUS[props.payload?.statusKey]?.label||"—","Status"]}/>
-                    <Bar dataKey="total" radius={[0,6,6,0]}>
+                    <Bar dataKey="total" radius={[0,7,7,0]}
+                      background={{fill:isDark?"rgba(255,255,255,.025)":"rgba(0,0,0,.025)",rx:5,ry:5}}>
                       {localData.map((e,i)=><Cell key={i} fill={STATUS[e.statusKey]?.cor||"#999"}/>)}
+                      <LabelList content={({x,y,width,height,index})=>{
+                        const e=localData[index];
+                        if(!e) return null;
+                        return(
+                          <text x={Number(x)+Number(width)+10} y={Number(y)+Number(height)/2+4}
+                            fontSize={11} fontWeight={800}
+                            fill={STATUS[e.statusKey]?.cor||"#999"}>
+                            {STATUS[e.statusKey]?.label||"—"}
+                          </text>
+                        );
+                      }}/>
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               ):(
                 /* ── NÍVEL BAIRROS ── */
-                <ResponsiveContainer width="100%" height={Math.min(540,Math.max(240,barData.length*32+48))}>
-                  <BarChart data={barData} layout="vertical" barSize={16} margin={{top:4,right:24,left:0,bottom:4}}
+                <ResponsiveContainer width="100%" height={Math.min(660,Math.max(280,barData.length*46+72))}>
+                  <BarChart data={barData} layout="vertical" barSize={20} margin={{top:8,right:52,left:0,bottom:28}} barCategoryGap="30%"
                     onClick={(d)=>{if(d&&d.activePayload){const b=d.activePayload[0]?.payload;if(b) setBairroFurado(b.bairro);}}}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={gridC} horizontal={false}/>
-                    <XAxis type="number" tick={{fontSize:10,fill:isDark?"#555":"#4A5E40"}} allowDecimals={false} axisLine={false} tickLine={false}/>
-                    <YAxis type="category" dataKey="bairro" width={152} axisLine={false} tickLine={false}
+                    <CartesianGrid horizontal={false} vertical={true}
+                      stroke={isDark?"rgba(255,255,255,.05)":"rgba(0,0,0,.06)"} strokeDasharray="4 4"/>
+                    <XAxis type="number" axisLine={false} tickLine={false}
+                      tick={{fontSize:10,fill:isDark?"#555":"#999",fontWeight:500}}
+                      allowDecimals={false} tickCount={6}
+                      label={{value:"locais",position:"insideBottomRight",offset:-4,fill:isDark?"#444":"#aaa",fontSize:10}}/>
+                    <YAxis type="category" dataKey="bairro" width={160} axisLine={false} tickLine={false}
                       tick={({x,y,payload})=>(
-                        <text x={x-6} y={y} dy={4} textAnchor="end"
-                          fill={isDark?"#81C784":"#1C7A2C"} fontSize={11} fontWeight={700}
-                          style={{cursor:"pointer",textDecoration:"underline dotted"}}
+                        <text x={x-10} y={y} dy={4} textAnchor="end"
+                          fill={isDark?"#D0D0D0":"#222"} fontSize={12} fontWeight={700}
+                          style={{cursor:"pointer"}}
                           onClick={()=>setBairroFurado(payload.value)}>
                           {payload.value.length>20?payload.value.substring(0,18)+"…":payload.value}
                         </text>
                       )}
                     />
-                    <Tooltip contentStyle={tip} cursor={{fill:isDark?"rgba(255,255,255,.06)":"rgba(0,0,0,.06)"}} formatter={(v,n)=>[v,n]}/>
-                    <Bar dataKey="critico" name="Crítico" stackId="a" fill="#E53935"/>
-                    <Bar dataKey="alta" name="Alta" stackId="a" fill="#F57C00"/>
-                    <Bar dataKey="media" name="Média" stackId="a" fill="#F9A825"/>
-                    <Bar dataKey="baixa" name="Curta" stackId="a" fill="#2E7D32"/>
-                    <Bar dataKey="cortada" name="Cortada" stackId="a" fill="#1565C0" radius={[0,6,6,0]}/>
+                    <Tooltip contentStyle={{...tip,padding:"10px 14px"}}
+                      cursor={{fill:isDark?"rgba(255,255,255,.04)":"rgba(0,0,0,.035)"}} formatter={(v,n)=>[v,n]}/>
+                    <Bar dataKey="critico" name="Crítico" stackId="a" fill="#E53935"
+                      background={{fill:isDark?"rgba(255,255,255,.025)":"rgba(0,0,0,.025)",rx:5,ry:5}}/>
+                    <Bar dataKey="alta"    name="Alta"    stackId="a" fill="#F57C00"/>
+                    <Bar dataKey="media"   name="Média"   stackId="a" fill="#F9A825"/>
+                    <Bar dataKey="baixa"   name="Curta"   stackId="a" fill="#2E7D32"/>
+                    <Bar dataKey="cortada" name="Cortada" stackId="a" fill="#1565C0" radius={[0,7,7,0]}>
+                      <LabelList dataKey="total" position="right"
+                        style={{fill:isDark?"#aaa":"#444",fontSize:12,fontWeight:800}}/>
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               )}
-            </div>
-            <div className="chart-leg" style={{borderTop:"1px solid var(--border)",paddingTop:10,marginTop:6}}>
-              {bairroFurado
-                ?[...new Set(localData.map(d=>d.statusKey))].sort((a,b)=>(ORD_STATUS[a]||5)-(ORD_STATUS[b]||5)).map(k=>(
-                    <div key={k} className="leg-item"><div className="leg-dot" style={{background:STATUS[k]?.cor}}/><span>{STATUS[k]?.label}</span></div>
-                  ))
-                :[["#E53935","Crítico"],["#F57C00","Alta"],["#F9A825","Média"],["#2E7D32","Curta"],["#1565C0","Cortada"]].map(([c,l])=>(
-                    <div key={l} className="leg-item"><div className="leg-dot" style={{background:c}}/><span>{l}</span></div>
-                  ))
-              }
             </div>
           </div>
         </>
