@@ -1,0 +1,22 @@
+name: Manter Supabase ativo
+
+on:
+  schedule:
+    - cron: "0 12 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Consultar o banco
+        run: |
+          node -e '
+            const s=require("fs").readFileSync("src/supabase.js","utf8");
+            const url=s.match(/https:\/\/[a-z0-9]+\.supabase\.co/)[0];
+            const key=s.match(/["\x27](sb_publishable_[^"\x27]+|eyJ[^"\x27]+)["\x27]/)[1];
+            fetch(url+"/rest/v1/vistorias?select=id&limit=1",{headers:{apikey:key,Authorization:"Bearer "+key}})
+              .then(r=>{console.log("Supabase respondeu:",r.status);if(r.status>=500)process.exit(1);})
+              .catch(e=>{console.error(e);process.exit(1);});
+          '
