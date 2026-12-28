@@ -19,9 +19,10 @@ import "./App.css";
 import {ESPECIES,especieDe,modelo,ritmoSemanal,carregarClima,definirClima,isoDia,somarDias,diasEntre} from "./crescimento";
 import { gerarDemo } from "./demo";
 
-// Modo demonstração: abrir o site com ?demo no endereço.
+// Modo demonstração: é o que abre por padrão no site.
 // Mostra áreas de exemplo, não pede login e não salva nada no Supabase.
-const DEMO=typeof window!=="undefined"&&new URLSearchParams(window.location.search).has("demo");
+// Para entrar no sistema real (com login), abra o site com ?entrar no endereço.
+const DEMO=typeof window!=="undefined"&&!new URLSearchParams(window.location.search).has("entrar");
 
 // Diminui a foto antes de enviar (lado maior 1600 px, JPEG): de ~1-9 MB para ~200-400 KB.
 function comprimirFoto(file){
@@ -634,7 +635,7 @@ export default function App(){
   };
 
   const sair=async()=>{
-    if(DEMO){window.location.href=window.location.pathname;return;}
+    if(DEMO){window.location.href=window.location.pathname+"?entrar";return;}
     await supabase.auth.signOut();setSession(null);
     showToast("Você saiu da conta","info");
   };
